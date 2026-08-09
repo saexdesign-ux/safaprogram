@@ -580,6 +580,21 @@ const LOGO_SRC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3k
    SAFA APPAREL — APLIKASI INVOICE PENJUALAN KAOS CUSTOM
    ============================================================ */
 
+/* ---------------- konfigurasi Firebase bawaan (ditanam langsung) ---------------- */
+// Isi objek ini dengan konfigurasi dari Firebase Console (Project settings → General → Your apps)
+// supaya SEMUA perangkat yang membuka file HTML ini otomatis terhubung ke database yang sama
+// tanpa perlu isi form konfigurasi manual. Aman ditanam di sini — keamanan data dijaga oleh
+// Firestore Security Rules (bukan oleh kerahasiaan apiKey ini).
+const BUILT_IN_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD_Kcnqhr5cuaUz2DoDBxuH35DOB_b6g8w",
+  authDomain: "safaprogram.firebaseapp.com",
+  projectId: "safaprogram",
+  storageBucket: "safaprogram.firebasestorage.app",
+  messagingSenderId: "712608606228",
+  appId: "1:712608606228:web:9452b14583e150dd5b5f01",
+  docPath: "safaApparel/data"
+};
+
 const STORAGE_KEY = "safa-apparel-data";
 const SIZES = ["S","M","L","XL","XXL","XXXL","4XL","5XL","Custom"];
 const PRINT_TYPES = ["Sublim","Bordir","Digital","Manual","Lainnya"];
@@ -753,7 +768,21 @@ async function loadData(){
     if(!DB.firebase) DB.firebase = { apiKey:"", authDomain:"", projectId:"", storageBucket:"", messagingSenderId:"", appId:"", docPath:"safaApparel/data" };
     ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"].forEach(k=>{ if(typeof DB.firebase[k] !== "string") DB.firebase[k] = ""; });
     if(typeof DB.firebase.docPath !== "string" || !DB.firebase.docPath) DB.firebase.docPath = "safaApparel/data";
+    // Auto-isi dari konfigurasi bawaan kalau perangkat ini belum pernah diisi manual —
+    // supaya perangkat baru langsung tersambung tanpa perlu isi form.
+    if(!DB.firebase.apiKey && !DB.firebase.projectId && BUILT_IN_FIREBASE_CONFIG.apiKey && BUILT_IN_FIREBASE_CONFIG.projectId){
+      DB.firebase = { ...DB.firebase, ...BUILT_IN_FIREBASE_CONFIG };
+    }
     if(typeof DB.firebaseLastSyncAt === "undefined") DB.firebaseLastSyncAt = null;
+    // Perangkat baru (belum ada invoice/produk sama sekali secara lokal) dan Firebase sudah
+    // terkonfigurasi → langsung tarik data terbaru dari cloud, tanpa perlu klik manual.
+    if(firebaseConfigured() && DB.invoices.length===0 && DB.products.length===0 && DB.expenses.length===0){
+      try{
+        await pullFromFirebase();
+      }catch(err){
+        console.error("Auto-pull awal dari Firebase gagal:", err);
+      }
+    }
   }catch(e){
     DB = defaultData();
     try{ await persist(); }catch(e2){}
